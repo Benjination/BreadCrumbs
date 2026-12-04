@@ -21,6 +21,8 @@ The first release is a private, responsive web app/PWA for Mac and iPhone browse
 ### 2. Define the data model and security rules
 
 - [ ] Define Firestore documents for user preferences, journal entries, and summary drafts, including ownership, timestamps, local dates, and lifecycle state.
+- [ ] Define a user profile with an immutable Firebase Auth UID and a unique human-readable username for future friend discovery; never use email as the friend identifier.
+- [ ] Define username normalization, allowed characters/length, reserved names, and rename policy. Enforce uniqueness atomically, not with a client-only availability check.
 - [ ] Define entry date and timezone conventions so the same entry is grouped consistently across devices.
 - [ ] Implement and test owner-scoped Firestore rules; keep the existing deny-all rules until the tests pass.
 - [ ] Define trusted backend authorization and validation for scheduled generation and user-triggered actions.
@@ -33,6 +35,7 @@ The first release is a private, responsive web app/PWA for Mac and iPhone browse
 
 - [ ] Build login and create-account screens with validation, loading, verification, and error states.
 - [ ] Restore the signed-in session and add a route guard for signed-in-only pages.
+- [ ] Add a profile/username setup step after account creation so every user claims a unique friend-discovery handle before completing onboarding.
 - [ ] Add sign-out and account recovery flows.
 - [ ] Send signed-in users directly to the current-day journal entry screen.
 - [ ] Make navigation and forms accessible and usable on small touch screens and desktop.
@@ -80,6 +83,7 @@ Only begin these after the private first release is stable. They are intentional
 ### Social features
 
 - [ ] Design friend requests, acceptance/removal, blocking, reporting, and abuse handling.
+- [ ] Let users find friends by exact username/handle; keep Firebase UIDs internal and do not reveal emails or provide unrestricted directory browsing.
 - [ ] Add explicit per-summary sharing controls and an unshare/revoke flow.
 - [ ] Build a friends feed that exposes only finalized summaries explicitly shared by the owner—never raw journal entries or drafts.
 - [ ] Add comments with deletion, reporting, moderation, and notification preferences.

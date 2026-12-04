@@ -13,12 +13,19 @@ This document describes intended boundaries, not completed features.
 
 ## Intended data areas
 
-- User profile and preferences: identity, timezone, chosen summary weekday/time, and consent settings.
+- User profile and preferences: Firebase Auth UID as the stable internal identity; unique, human-readable username for friend lookup; timezone, chosen summary weekday/time, and consent settings. Do not expose email as a friend identifier.
 - Journal entries: owner, local calendar date, text, timestamps, and optional transcription metadata.
 - Summary drafts: owner, exact covered date range, generated text, review/redaction state, and lifecycle status.
 - Shared summaries and friendships: future feature only; never infer sharing consent from account or friend status.
 
 Finalize Firestore collection paths, retention/deletion behavior, timezone policy, and access rules before enabling persistence.
+
+## Friend identity
+
+- Every account keeps its Firebase Auth UID as its immutable internal identifier. Do not use a username as a document ownership key because usernames may change.
+- Give each user a unique username/handle for friend discovery. Store a normalized lowercase form for uniqueness and exact-match lookup; define allowed characters, length, reserved names, and rename policy before implementation.
+- Claim/release usernames atomically in trusted code (or a transaction protected by rules) so simultaneous sign-ups cannot claim the same handle. Never rely on a client-only availability check.
+- Friend lookup must not expose email addresses or allow unrestricted browsing of the user directory. Friendship and feed access require separate authorization and explicit sharing consent.
 
 ## Summary lifecycle
 
@@ -36,3 +43,4 @@ Finalize Firestore collection paths, retention/deletion behavior, timezone polic
 - Speech-to-text implementation and browser/device support; request microphone permission only after a user action.
 - Whether generated drafts and transcripts are retained, and account/data deletion requirements.
 - Apple sign-in provider configuration and the native wrapper strategy, if App Store distribution is pursued.
+- Username format, rename policy, and the exact-match discovery experience for friends.
