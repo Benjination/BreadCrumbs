@@ -1,0 +1,45 @@
+/* Temporary accessible app-shell styles. Replace with the approved visual system later. */
+:root {
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  color: #27342c;
+  background: #f6f2e9;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+.app-shell {
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  min-height: 100vh;
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.app-shell h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 12vw, 5rem);
+  letter-spacing: -0.06em;
+}
+
+.app-shell p {
+  max-width: 34rem;
+  line-height: 1.6;
+}
+
+.app-shell .eyebrow {
+  color: #66776a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
