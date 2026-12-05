@@ -13,19 +13,23 @@ This document describes intended boundaries, not completed features.
 
 ## Intended data areas
 
-- User profile and preferences: Firebase Auth UID as the stable internal identity; unique, human-readable username for friend lookup; timezone, chosen summary weekday/time, and consent settings. Do not expose email as a friend identifier.
+- User profile and preferences: Firebase Auth UID as the stable internal identity; unique invite code for friend discovery; timezone, chosen summary weekday/time, and consent settings. Do not expose email as a friend identifier.
 - Journal entries: owner, local calendar date, text, timestamps, and optional transcription metadata.
 - Summary drafts: owner, exact covered date range, generated text, review/redaction state, and lifecycle status.
-- Shared summaries and friendships: future feature only; never infer sharing consent from account or friend status.
+- Friend requests and canonical friendship edges: implemented as separate top-level relationship documents. Shared summaries remain future-only; never infer sharing consent from account or friend status.
 
 Finalize Firestore collection paths, retention/deletion behavior, timezone policy, and access rules before enabling persistence.
 
 ## Friend identity
 
-- Every account keeps its Firebase Auth UID as its immutable internal identifier. Do not use a username as a document ownership key because usernames may change.
-- Give each user a unique username/handle for friend discovery. Store a normalized lowercase form for uniqueness and exact-match lookup; define allowed characters, length, reserved names, and rename policy before implementation.
-- Claim/release usernames atomically in trusted code (or a transaction protected by rules) so simultaneous sign-ups cannot claim the same handle. Never rely on a client-only availability check.
-- Friend lookup must not expose email addresses or allow unrestricted browsing of the user directory. Friendship and feed access require separate authorization and explicit sharing consent.
+- Every account keeps its Firebase Auth UID as its immutable internal identifier. Do not use the invite code as a document ownership key.
+- Each account receives a random, high-entropy invite code displayed in Settings. It is claimed with an atomic Firestore transaction and a matching code registry document, preventing duplicate claims.
+- The registry contains no profile or email data and cannot be listed. The current authenticated client performs a direct lookup of a high-entropy code to resolve the target UID; the UI displays invite codes, not UIDs or emails. Add App Check and rate limiting (or move lookup behind trusted backend code) before broad public growth.
+- A code only identifies a potential friend; it does not create a friendship or grant feed access. Invite-code lookup uses a direct document get (no directory listing).
+- Store directed requests in `friendRequests/{senderUid}__{recipientUid}` with participant IDs, invite-code snapshots, status, and timestamps. Use composite indexes for bounded incoming/outgoing pending-request queries.
+- Store an accepted friendship once in `friendships/{lowerUid}__{higherUid}` with the two member UIDs and invite-code snapshots. Query connections with `array-contains` on the signed-in UID; do not duplicate the friendship under both users.
+- Firestore rules restrict request reads/updates to participants, edge reads/deletes to members, and create the friendship edge atomically with acceptance. Journal entry paths and sharing permissions remain separate.
+- A code only creates a pending request; it does not grant feed access. Blocking, rate limiting/App Check, and explicit summary sharing remain follow-up protections/features before broad public growth.
 
 ## Summary lifecycle
 
@@ -43,4 +47,4 @@ Finalize Firestore collection paths, retention/deletion behavior, timezone polic
 - Speech-to-text implementation and browser/device support; request microphone permission only after a user action.
 - Whether generated drafts and transcripts are retained, and account/data deletion requirements.
 - Apple sign-in provider configuration and the native wrapper strategy, if App Store distribution is pursued.
-- Username format, rename policy, and the exact-match discovery experience for friends.
+- Whether invite codes should be permanent or rotatable, plus the trusted lookup/friend-request flow and abuse/rate-limit controls.

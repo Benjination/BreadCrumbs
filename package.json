@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test:feed": "firebase emulators:exec --only firestore --project demo-breadcrumbs 'node tests/firestore-feed.test.mjs'",
     "deploy": "npm run build && gh-pages -d dist",
     "preview": "vite preview"
   },

@@ -1,9 +1,11 @@
-// Journal domain types. Add schema validation alongside these types before persistence.
+// Journal domain types. Firestore rules validate the stored document shape and ownership.
+import type { Timestamp } from "firebase/firestore";
+
 export interface JournalEntry {
   id: string;
   ownerId: string;
   localDate: string;
   text: string;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
 }

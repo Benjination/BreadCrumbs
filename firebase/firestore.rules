@@ -1,9 +1,400 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Secure default until owner-scoped rules are designed and tested.
-    match /{document=**} {
-      allow read, write: if false;
+    function signedInAs(userId) {
+      return request.auth != null && request.auth.uid == userId;
     }
+
+    function validInviteCode(code) {
+      return code.matches('^BC-[A-HJ-NP-Z2-9]{10}$');
+    }
+
+    function validUsername(username) {
+      return username is string
+        && username.matches('^[A-Za-z0-9][A-Za-z0-9 ._-]{1,31}$');
+    }
+
+    function validOptionalUsername(username) {
+      return username == '' || validUsername(username);
+    }
+
+    match /users/{userId} {
+      allow get: if signedInAs(userId);
+      allow list: if false;
+      allow create: if signedInAs(userId)
+        && request.resource.data.keys().hasOnly(['inviteCode', 'createdAt'])
+        && request.resource.data.keys().hasAll(['inviteCode', 'createdAt'])
+        && validInviteCode(request.resource.data.inviteCode)
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)).data.active == true
+        && getAfter(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)).data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /inviteCodes/{code} {
+      // Clients may resolve one high-entropy code for a request; listing the code space is denied.
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create: if request.auth != null
+        && validInviteCode(code)
+        && request.resource.data.keys().hasOnly(['active', 'uid', 'username', 'createdAt'])
+        && request.resource.data.keys().hasAll(['active', 'uid', 'username', 'createdAt'])
+        && request.resource.data.active == true
+        && request.resource.data.uid == request.auth.uid
+        && validOptionalUsername(request.resource.data.username)
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.inviteCode == code
+        && ((request.resource.data.username == ''
+            && !existsAfter(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)))
+          || getAfter(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username == request.resource.data.username);
+      // Only the code owner may update their display name or repair a legacy UID mapping.
+      allow update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['active', 'uid', 'username', 'createdAt'])
+        && request.resource.data.keys().hasAll(['active', 'uid', 'username', 'createdAt'])
+        && (resource.data.uid == request.auth.uid || !('uid' in resource.data))
+        && request.resource.data.uid == request.auth.uid
+        && validOptionalUsername(request.resource.data.username)
+        && request.resource.data.active == resource.data.active
+        && request.resource.data.createdAt == resource.data.createdAt
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.inviteCode == code
+        && ((request.resource.data.username == ''
+            && !existsAfter(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)))
+          || getAfter(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username == request.resource.data.username);
+      allow delete: if false;
+    }
+
+    function friendshipIdFor(firstUserId, secondUserId) {
+      return firstUserId < secondUserId
+        ? firstUserId + '__' + secondUserId
+        : secondUserId + '__' + firstUserId;
+    }
+
+    match /publicProfiles/{profileId} {
+      allow get: if request.auth != null
+        && (profileId == request.auth.uid
+          || (exists(/databases/$(database)/documents/friendships/$(friendshipIdFor(profileId, request.auth.uid)))
+            && request.auth.uid in get(/databases/$(database)/documents/friendships/$(friendshipIdFor(profileId, request.auth.uid))).data.memberIds));
+      allow list: if false;
+      allow create, update: if signedInAs(profileId)
+        && request.resource.data.keys().hasOnly(['username', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['username', 'updatedAt'])
+        && validUsername(request.resource.data.username)
+        && request.resource.data.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/inviteCodes/$(get(/databases/$(database)/documents/users/$(profileId)).data.inviteCode)).data.username == request.resource.data.username;
+      allow delete: if false;
+    }
+
+    function validFriendRequest(requestId) {
+      return request.resource.data.keys().hasOnly([
+          'senderId', 'recipientId', 'senderInviteCode', 'recipientInviteCode',
+          'senderUsername', 'recipientUsername', 'friendshipId', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'senderId', 'recipientId', 'senderInviteCode', 'recipientInviteCode',
+          'senderUsername', 'recipientUsername', 'friendshipId', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.senderId == request.auth.uid
+        && validUsername(request.resource.data.senderUsername)
+        && validUsername(request.resource.data.recipientUsername)
+        && request.resource.data.recipientId is string
+        && request.resource.data.recipientId != request.auth.uid
+        && requestId == request.resource.data.senderId + '__' + request.resource.data.recipientId
+        && validInviteCode(request.resource.data.senderInviteCode)
+        && validInviteCode(request.resource.data.recipientInviteCode)
+        && request.resource.data.friendshipId == friendshipIdFor(
+          request.resource.data.senderId,
+          request.resource.data.recipientId
+        )
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.inviteCode == request.resource.data.senderInviteCode
+        && get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username == request.resource.data.senderUsername
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.senderInviteCode)).data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.senderInviteCode)).data.username == request.resource.data.senderUsername
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.recipientInviteCode)).data.uid == request.resource.data.recipientId
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.recipientInviteCode)).data.username == request.resource.data.recipientUsername
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.recipientInviteCode)).data.active == true
+        && !exists(/databases/$(database)/documents/friendships/$(request.resource.data.friendshipId));
+    }
+
+    match /friendRequests/{requestId} {
+      allow get: if request.auth != null
+        && (resource == null
+          || resource.data.senderId == request.auth.uid
+          || resource.data.recipientId == request.auth.uid);
+      allow list: if request.auth != null
+        && (resource.data.senderId == request.auth.uid || resource.data.recipientId == request.auth.uid);
+
+      allow create: if request.auth != null && validFriendRequest(requestId);
+
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && (
+          (resource.data.recipientId == request.auth.uid
+            && resource.data.status == 'pending'
+            && request.resource.data.status in ['accepted', 'declined']
+            && (request.resource.data.status == 'declined'
+              || getAfter(/databases/$(database)/documents/friendships/$(resource.data.friendshipId)).data.memberIds.hasAll([
+                resource.data.senderId, resource.data.recipientId
+              ])))
+          || (resource.data.senderId == request.auth.uid
+            && resource.data.status in ['declined', 'accepted']
+            && request.resource.data.status == 'pending'
+            && !exists(/databases/$(database)/documents/friendships/$(resource.data.friendshipId)))
+        );
+
+      allow delete: if request.auth != null
+        && resource.data.senderId == request.auth.uid
+        && resource.data.status == 'pending';
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if request.auth != null
+        && (resource == null || request.auth.uid in resource.data.memberIds);
+      allow list: if request.auth != null && request.auth.uid in resource.data.memberIds;
+
+      allow create: if request.auth != null
+        && friendshipId == request.resource.data.friendshipId
+        && request.resource.data.keys().hasOnly([
+          'friendshipId', 'memberIds', 'memberInviteCodes', 'memberUsernames', 'acceptedRequestId', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'friendshipId', 'memberIds', 'memberInviteCodes', 'memberUsernames', 'acceptedRequestId', 'createdAt'
+        ])
+        && request.resource.data.memberIds is list
+        && request.resource.data.memberIds.size() == 2
+        && request.resource.data.memberInviteCodes is list
+        && request.resource.data.memberInviteCodes.size() == 2
+        && request.resource.data.memberUsernames is list
+        && request.resource.data.memberUsernames.size() == 2
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.acceptedRequestId is string
+        && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.status == 'pending'
+        && getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.status == 'accepted'
+        && getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.recipientId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.friendshipId == friendshipId
+        && request.resource.data.memberIds == [
+          getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.senderId,
+          getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.recipientId
+        ]
+        && request.resource.data.memberInviteCodes == [
+          getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.senderInviteCode,
+          getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.recipientInviteCode
+        ]
+        && request.resource.data.memberUsernames == [
+          getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.senderUsername,
+          getAfter(/databases/$(database)/documents/friendRequests/$(request.resource.data.acceptedRequestId)).data.recipientUsername
+        ];
+
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.uid in resource.data.memberIds;
+    }
+
+    function validEntry(userId) {
+      return request.resource.data.keys().hasAll([
+          'ownerId', 'localDate', 'text', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'localDate', 'text', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerId == userId
+        && request.resource.data.localDate is string
+        && request.resource.data.localDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 10000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/entries/{entryId} {
+      allow read: if signedInAs(userId);
+      allow create: if signedInAs(userId)
+        && validEntry(userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedInAs(userId)
+        && validEntry(userId)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedInAs(userId);
+    }
+
+    function validManualSummary(userId) {
+      return request.resource.data.keys().hasAll(['ownerId', 'startDate', 'endDate', 'text', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['ownerId', 'startDate', 'endDate', 'text', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerId == userId
+        && request.resource.data.startDate is string
+        && request.resource.data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.endDate is string
+        && request.resource.data.endDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.startDate <= request.resource.data.endDate
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 20000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/summaries/{summaryId} {
+      allow read: if signedInAs(userId);
+      allow create: if signedInAs(userId) && validManualSummary(userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedInAs(userId) && validManualSummary(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedInAs(userId);
+    }
+
+    function canViewPost(owner) {
+      return request.auth != null && (signedInAs(owner)
+        || (exists(/databases/$(database)/documents/friendships/$(friendshipIdFor(owner, request.auth.uid)))
+          && request.auth.uid in get(/databases/$(database)/documents/friendships/$(friendshipIdFor(owner, request.auth.uid))).data.memberIds
+          && owner in get(/databases/$(database)/documents/friendships/$(friendshipIdFor(owner, request.auth.uid))).data.memberIds));
+    }
+
+    function liveVersion(owner, postId, generation) {
+      let post = /databases/$(database)/documents/users/$(owner)/posts/$(postId);
+      return canViewPost(owner) && exists(post)
+        && get(post).data.get('generation', 'legacy') == generation;
+    }
+
+    function validPostText(text) {
+      return text is string && text.size() > 0 && text.size() <= 20000;
+    }
+
+    match /users/{userId}/posts/{summaryId} {
+      allow read: if canViewPost(userId);
+      allow create: if signedInAs(userId)
+        && request.resource.data.keys().hasAll(['ownerId', 'startDate', 'endDate', 'text', 'postedAt', 'generation'])
+        && request.resource.data.keys().hasOnly(['ownerId', 'startDate', 'endDate', 'text', 'postedAt', 'generation'])
+        && request.resource.data.ownerId == userId
+        && request.resource.data.generation is string
+        && request.resource.data.generation.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.postedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(userId)/summaries/$(summaryId))
+        && request.resource.data.text == get(/databases/$(database)/documents/users/$(userId)/summaries/$(summaryId)).data.text
+        && request.resource.data.startDate == get(/databases/$(database)/documents/users/$(userId)/summaries/$(summaryId)).data.startDate
+        && request.resource.data.endDate == get(/databases/$(database)/documents/users/$(userId)/summaries/$(summaryId)).data.endDate
+        && !exists(/databases/$(database)/documents/users/$(userId)/posts/$(summaryId)/versions/$(request.resource.data.generation))
+        && getAfter(/databases/$(database)/documents/users/$(userId)/posts/$(summaryId)/versions/$(request.resource.data.generation)).data.createdAt == request.time;
+      // Editing the published copy never touches or requires the private summary.
+      allow update: if signedInAs(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt', 'generation'])
+        && validPostText(request.resource.data.text)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.get('generation', 'legacy') == resource.data.get('generation', 'legacy');
+      allow delete: if signedInAs(userId);
+
+      // A permanent marker prevents a deleted post from reusing a previous generation.
+      match /versions/{generation} {
+        allow create: if signedInAs(userId)
+          && generation.matches('^[A-Za-z0-9]{20}$')
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.keys().hasAll(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && !exists(/databases/$(database)/documents/users/$(userId)/posts/$(summaryId))
+          && getAfter(/databases/$(database)/documents/users/$(userId)/posts/$(summaryId)).data.generation == generation
+          && getAfter(/databases/$(database)/documents/users/$(userId)/posts/$(summaryId)).data.postedAt == request.time;
+        allow read, update, delete: if false;
+
+        match /reactions/{uid} {
+          allow read: if liveVersion(userId, summaryId, generation);
+          allow create, update: if liveVersion(userId, summaryId, generation) && validReaction(uid);
+          allow delete: if liveVersion(userId, summaryId, generation) && signedInAs(uid);
+        }
+
+        match /comments/{commentId} {
+          allow read: if liveVersion(userId, summaryId, generation);
+          allow create: if liveVersion(userId, summaryId, generation)
+            && validComment(userId, summaryId, generation, commentId);
+          allow update, delete: if false;
+
+          match /reactions/{uid} {
+            allow read: if liveVersion(userId, summaryId, generation)
+              && exists(/databases/$(database)/documents/users/$(userId)/posts/$(summaryId)/versions/$(generation)/comments/$(commentId));
+            allow create, update: if liveVersion(userId, summaryId, generation)
+              && exists(/databases/$(database)/documents/users/$(userId)/posts/$(summaryId)/versions/$(generation)/comments/$(commentId))
+              && validReaction(uid);
+            allow delete: if liveVersion(userId, summaryId, generation)
+              && exists(/databases/$(database)/documents/users/$(userId)/posts/$(summaryId)/versions/$(generation)/comments/$(commentId))
+              && signedInAs(uid);
+          }
+        }
+      }
+    }
+
+    function validReaction(uid) {
+      return signedInAs(uid)
+        && request.resource.data.keys().hasAll(['userId', 'value', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['userId', 'value', 'updatedAt'])
+        && request.resource.data.userId == uid
+        && request.resource.data.value in ['check', 'x']
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function actorName() {
+      let profile = /databases/$(database)/documents/publicProfiles/$(request.auth.uid);
+      return exists(profile) ? get(profile).data.username : 'BreadCrumbs member';
+    }
+
+    function parentPath(owner, postId, generation, parentId) {
+      return /databases/$(database)/documents/users/$(owner)/posts/$(postId)/versions/$(generation)/comments/$(parentId);
+    }
+
+    function requiredNotice(recipient, commentId) {
+      let notice = /databases/$(database)/documents/users/$(recipient)/notifications/$(commentId);
+      return !exists(notice) && existsAfter(notice);
+    }
+
+    function validComment(owner, postId, generation, commentId) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['authorId', 'authorName', 'text', 'parentId', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'text', 'parentId', 'createdAt'])
+        && data.authorId == request.auth.uid && data.authorName == actorName()
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 10000
+        && data.parentId is string && data.parentId.size() <= 1500
+        && data.createdAt == request.time
+        && (data.parentId == '' || (data.parentId != commentId
+          && exists(parentPath(owner, postId, generation, data.parentId))))
+        && (owner == request.auth.uid || requiredNotice(owner, commentId))
+        && (data.parentId == ''
+          || get(parentPath(owner, postId, generation, data.parentId)).data.authorId == request.auth.uid
+          || get(parentPath(owner, postId, generation, data.parentId)).data.authorId == owner
+          || requiredNotice(get(parentPath(owner, postId, generation, data.parentId)).data.authorId, commentId));
+    }
+
+    match /users/{recipient}/notifications/{commentId} {
+      allow read: if signedInAs(recipient);
+      allow update: if signedInAs(recipient)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      allow delete: if false;
+      allow create: if request.auth != null && validNotification(recipient, commentId);
+    }
+
+    function validNotification(recipient, commentId) {
+      let data = request.resource.data;
+      let comment = parentPath(data.postOwnerId, data.postId, data.generation, commentId);
+      let afterComment = getAfter(comment).data;
+      return data.keys().hasAll(['actorId', 'actorName', 'postOwnerId', 'postId', 'generation', 'commentId', 'createdAt', 'read'])
+        && data.keys().hasOnly(['actorId', 'actorName', 'postOwnerId', 'postId', 'generation', 'commentId', 'createdAt', 'read'])
+        && data.actorId == request.auth.uid && data.actorName == actorName()
+        && data.postOwnerId is string && data.postId is string && data.generation is string
+        && data.commentId == commentId && data.createdAt == request.time && data.read == false
+        && recipient != request.auth.uid && liveVersion(data.postOwnerId, data.postId, data.generation)
+        && !exists(comment) && existsAfter(comment)
+        && afterComment.authorId == data.actorId && afterComment.authorName == data.actorName
+        && afterComment.createdAt == request.time
+        && (recipient == data.postOwnerId || (afterComment.parentId != ''
+          && exists(parentPath(data.postOwnerId, data.postId, data.generation, afterComment.parentId))
+          && get(parentPath(data.postOwnerId, data.postId, data.generation, afterComment.parentId)).data.authorId == recipient));
+    }
+
+    // User profiles and all other collections remain closed until explicitly designed.
+    match /{document=**} { allow read, write: if false; }
   }
 }

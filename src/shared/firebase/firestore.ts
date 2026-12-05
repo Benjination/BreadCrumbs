@@ -1,3 +1,6 @@
-// Shared Firestore client exports and converters belong here.
-// Keep feature-specific queries in their feature services and enforce rules server-side.
-export {};
+// Shared Firestore client. Feature-specific reads and writes stay in feature services.
+import { getFirebaseFirestore } from "./firebaseApp";
+
+export function getFirestoreDb() {
+	return getFirebaseFirestore();
+}

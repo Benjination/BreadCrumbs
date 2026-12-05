@@ -1,10 +1,10 @@
 # BreadCrumbs Project Plan
 
-This plan turns the current product direction and architecture into an ordered path. The current repository is only a structural skeleton; all application behavior remains to be implemented.
+This plan turns the current product direction and architecture into an ordered path. The current implementation includes authentication, journal entry creation/editing, settings with unique invite-code provisioning, and friend requests/connections backed by Firestore. A shared feed and remaining product behavior are still to be implemented.
 
 ## First: Initial release
 
-The first release is a private, responsive web app/PWA for Mac and iPhone browsers. It includes account access, daily entries, and a private weekly-summary draft that the user reviews and finalizes. Social features and a native iPhone app are not required for this release.
+The first release is a private, responsive web app/PWA for Mac and iPhone browsers. It includes account access, daily entries, invite-code friend requests and connections, and a private weekly-summary draft that the user reviews and finalizes. A shared friends feed and native iPhone app are not required for this release.
 
 ### 1. Confirm decisions and development setup
 
@@ -21,13 +21,15 @@ The first release is a private, responsive web app/PWA for Mac and iPhone browse
 ### 2. Define the data model and security rules
 
 - [ ] Define Firestore documents for user preferences, journal entries, and summary drafts, including ownership, timestamps, local dates, and lifecycle state.
-- [ ] Define a user profile with an immutable Firebase Auth UID and a unique human-readable username for future friend discovery; never use email as the friend identifier.
-- [ ] Define username normalization, allowed characters/length, reserved names, and rename policy. Enforce uniqueness atomically, not with a client-only availability check.
+- [x] Define a user profile with Firebase Auth UID as the internal identity and a unique invite code for future friend discovery; never use email as the friend identifier.
+- [x] Add a nonunique display username required before sending a friend request, with allowed characters and a 32-character limit.
+- [x] Let users set/edit the display username in Settings and show it on accepted connections and request lists.
+- [x] Atomically claim high-entropy invite codes and prevent duplicate assignment with Firestore transactions/rules.
 - [ ] Define entry date and timezone conventions so the same entry is grouped consistently across devices.
-- [ ] Implement and test owner-scoped Firestore rules; keep the existing deny-all rules until the tests pass.
+- [x] Implement and deploy owner-scoped Firestore rules for journal entries, invite codes, friend requests, and friendship edges. Rules compile; automated emulator authorization tests remain to be added.
 - [ ] Define trusted backend authorization and validation for scheduled generation and user-triggered actions.
 - [ ] Add account deletion and user-data deletion behavior before storing real journal data.
-- [ ] Set up and verify Firebase Authentication providers: email/password, Apple, and Google.
+- [x] Set up email/password and Google Authentication. Apple sign-in remains deferred.
 
 **Ready to proceed when:** users can only access their own private records and the tested rules are safe to deploy.
 
@@ -35,7 +37,7 @@ The first release is a private, responsive web app/PWA for Mac and iPhone browse
 
 - [ ] Build login and create-account screens with validation, loading, verification, and error states.
 - [ ] Restore the signed-in session and add a route guard for signed-in-only pages.
-- [ ] Add a profile/username setup step after account creation so every user claims a unique friend-discovery handle before completing onboarding.
+- [x] Provision a unique invite code when the user opens Settings; use Firebase Auth UID only as the internal ownership key.
 - [ ] Add sign-out and account recovery flows.
 - [ ] Send signed-in users directly to the current-day journal entry screen.
 - [ ] Make navigation and forms accessible and usable on small touch screens and desktop.
@@ -44,15 +46,26 @@ The first release is a private, responsive web app/PWA for Mac and iPhone browse
 
 ### 4. Implement private daily journaling
 
-- [ ] Build the typed-entry composer with save, edit, delete, and clear save/error feedback.
-- [ ] Save entries to Firestore under the authenticated user's ownership and the correct local calendar date.
-- [ ] Add the user's entry history and a way to revisit/edit past entries.
-- [ ] Add voice-to-text behind an explicit microphone action, with permission handling and an editable transcript before saving.
+- [x] Build the typed-entry composer with save, edit, and clear save/error feedback. Delete remains future work.
+- [x] Save entries to Firestore under the authenticated user's ownership and the correct local calendar date.
+- [x] Add a selected-day entry dropdown so the user can revisit and edit saved entries.
+- [x] Add browser voice-to-text behind an explicit microphone action, with an editable transcript before saving where supported.
 - [ ] Test cross-device synchronization and behavior when offline or connectivity is interrupted.
 
 **Ready to proceed when:** a user can add and manage entries on Mac and iPhone browsers and see the same data after signing in on another device.
 
-### 5. Implement weekly summary generation and review
+### 5. Implement invite-code friendships
+
+- [x] Send friend requests using a private invite code; do not use email addresses for discovery.
+- [x] List incoming and outgoing pending requests, with accept, decline, and cancel actions.
+- [x] Store one canonical friendship edge per pair and query relationships by the signed-in UID; use bounded reads and composite request indexes.
+- [x] Allow either member to remove a connection. Removal does not share or delete journal data.
+- [ ] Add authorization tests for request creation, transitions, duplicate pairs, and non-member access using the Firebase Emulator Suite.
+- [ ] Add rate limiting/App Check and blocking/reporting before opening this feature broadly.
+
+Friend connections do not grant access to journal entries or summaries. A shared friends feed is a separate future feature.
+
+### 6. Implement weekly summary generation and review
 
 - [ ] Implement a timezone-aware scheduled backend job with idempotency and retry handling.
 - [ ] Select only the user's entries from the seven dates immediately before the summary date; exclude entries from the summary date.
@@ -65,7 +78,7 @@ The first release is a private, responsive web app/PWA for Mac and iPhone browse
 
 **Ready to proceed when:** an eligible user receives a private draft with the correct date range, can review/edit redactions, and must explicitly finalize it.
 
-### 6. Finish the web/PWA first release
+### 7. Finish the web/PWA first release
 
 - [ ] Build responsive layouts and verify the core flows in current Mac and iPhone browsers.
 - [ ] Add installable PWA metadata and app icons; decide whether offline behavior is in scope and avoid caching private content unintentionally.
@@ -80,10 +93,9 @@ The first release is a private, responsive web app/PWA for Mac and iPhone browse
 
 Only begin these after the private first release is stable. They are intentionally outside the initial release unless the scope is changed.
 
-### Social features
+### Social enhancements
 
-- [ ] Design friend requests, acceptance/removal, blocking, reporting, and abuse handling.
-- [ ] Let users find friends by exact username/handle; keep Firebase UIDs internal and do not reveal emails or provide unrestricted directory browsing.
+- [ ] Add blocking, reporting, and abuse handling before broad public growth.
 - [ ] Add explicit per-summary sharing controls and an unshare/revoke flow.
 - [ ] Build a friends feed that exposes only finalized summaries explicitly shared by the owner—never raw journal entries or drafts.
 - [ ] Add comments with deletion, reporting, moderation, and notification preferences.

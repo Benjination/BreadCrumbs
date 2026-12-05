@@ -1,0 +1,88 @@
+.post-detail-page {
+  min-height: 100vh;
+  padding: 1.5rem clamp(1rem, 5vw, 3rem) 4rem;
+  color: #344238;
+}
+
+.post-detail-page .post-detail-topbar {
+  display: flex;
+  max-width: 76rem;
+  min-height: 3.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 auto;
+  border-bottom: 1px solid rgb(76 52 33 / 12%);
+}
+
+.post-detail-page .post-detail-brand { margin: 0; }
+.post-detail-page .post-detail-brand img { display: block; max-width: 11rem; max-height: 3rem; object-fit: contain; }
+.post-detail-page .post-detail-account { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.post-detail-page .post-detail-account-email { overflow: hidden; color: #756c5e; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
+.post-detail-page .post-detail-content { max-width: 48rem; margin: 0 auto; padding-top: 2rem; }
+.post-detail-page button { font: inherit; cursor: pointer; }
+.post-detail-page button:disabled { cursor: not-allowed; opacity: .6; }
+.post-detail-page button:focus-visible, .post-detail-page textarea:focus-visible, .post-detail-page a:focus-visible { outline: 3px solid #9dbb91; outline-offset: 3px; }
+.post-detail-page .post-detail-back, .post-detail-page .post-detail-text-button { padding: .4rem 0; border: 0; background: transparent; color: #526b50; font-size: .83rem; font-weight: 700; }
+.post-detail-page .post-detail-back:hover, .post-detail-page .post-detail-text-button:hover { color: #293e2f; text-decoration: underline; }
+.post-detail-page .post-detail-back { margin-bottom: 1.25rem; }
+.post-detail-page .post-detail-card, .post-detail-page .post-detail-comments, .post-detail-page .post-detail-status {
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid rgb(76 52 33 / 12%);
+  border-radius: 1.25rem;
+  background: rgb(255 254 250 / 96%);
+  box-shadow: 0 .75rem 2rem rgb(44 57 42 / 5%);
+}
+.post-detail-page .post-detail-status { color: #756c5e; line-height: 1.6; }
+.post-detail-page .post-detail-status h1 { margin: 0; color: #4c3421; font-size: 1.4rem; }
+.post-detail-page .post-detail-status p { margin: .5rem 0 1rem; }
+.post-detail-page .post-detail-post-header, .post-detail-page .post-detail-comment-heading { display: flex; align-items: center; gap: .75rem; }
+.post-detail-page .post-detail-avatar { display: grid; width: 2.8rem; height: 2.8rem; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #e7eee1; color: #526b50; font-weight: 800; }
+.post-detail-page .post-detail-avatar-small { width: 2.2rem; height: 2.2rem; font-size: .85rem; }
+.post-detail-page .post-detail-author { min-width: 0; flex: 1; }
+.post-detail-page .post-detail-post-header strong, .post-detail-page .post-detail-comment-heading strong { color: #374c3a; overflow-wrap: anywhere; }
+.post-detail-page .post-detail-timestamp, .post-detail-page .post-detail-muted { color: #807c70; font-size: .77rem; line-height: 1.5; }
+.post-detail-page .post-detail-menu { position: relative; align-self: flex-start; }
+.post-detail-page .post-detail-menu-toggle { width: 2.6rem; height: 2.6rem; border: 1px solid transparent; border-radius: .7rem; background: transparent; color: #526b50; font-size: 1.5rem; line-height: 1; }
+.post-detail-page .post-detail-menu-toggle:hover, .post-detail-page .post-detail-menu-toggle[aria-expanded="true"] { border-color: #e1e8dc; background: #f3f7ef; }
+.post-detail-page .post-detail-menu-panel { position: absolute; z-index: 1; top: 100%; right: 0; width: 12.5rem; padding: .4rem; border: 1px solid #e6e2d7; border-radius: .8rem; background: #fffefa; box-shadow: 0 .75rem 2rem rgb(44 57 42 / 14%); }
+.post-detail-page .post-detail-menu-panel button { display: block; width: 100%; padding: .7rem; border: 0; border-radius: .5rem; background: transparent; color: #344238; text-align: left; font-size: .82rem; }
+.post-detail-page .post-detail-menu-panel button:hover { background: #f4f6ef; }
+.post-detail-page .post-detail-menu-panel .post-detail-danger { color: #a04035; }
+.post-detail-page .post-detail-range, .post-detail-page .post-detail-eyebrow { color: #8d795f; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.post-detail-page .post-detail-range { margin: 1.6rem 0 .75rem; }
+.post-detail-page .post-detail-post-text, .post-detail-page .post-detail-comment-text { color: #4c473d; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-detail-page .post-detail-post-text { margin: 0 0 1.5rem; }
+.post-detail-page .post-detail-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.post-detail-page .post-detail-reaction { min-width: 3.5rem; min-height: 2.25rem; padding: .35rem .7rem; border: 1px solid #dfe6d9; border-radius: 2rem; background: #fafcf8; color: #526b50; font-size: .8rem; font-weight: 700; }
+.post-detail-page .post-detail-reaction:hover, .post-detail-page .post-detail-reaction[aria-pressed="true"] { border-color: #789472; background: #e7f0e2; color: #304c36; }
+.post-detail-page .reaction-x { color: #a04035; border-color: #e6d3ce; background: #fffaf8; }
+.post-detail-page .reaction-x:hover, .post-detail-page .reaction-x[aria-pressed="true"] { color: #8d2d24; border-color: #c97a6e; background: #fff0ed; }
+.post-detail-page .post-detail-inline-error { margin: .65rem 0; color: #a04035; font-size: .82rem; line-height: 1.5; }
+.post-detail-page .post-detail-comments { margin-top: 1rem; }
+.post-detail-page .post-detail-eyebrow { margin: 0 0 .4rem; }
+.post-detail-page .post-detail-section-heading h2 { margin: 0 0 1.25rem; color: #4c3421; font-size: 1.3rem; letter-spacing: -.025em; }
+.post-detail-page .post-detail-section-heading h2 span { color: #918a7d; font-size: .85rem; font-weight: 600; }
+.post-detail-page .post-detail-composer, .post-detail-page .post-detail-editor { display: grid; gap: .5rem; }
+.post-detail-page .post-detail-composer label, .post-detail-page .post-detail-editor label { color: #526b50; font-size: .82rem; font-weight: 700; }
+.post-detail-page .post-detail-editor .post-detail-muted { margin: 0; }
+.post-detail-page textarea { width: 100%; min-width: 0; padding: .8rem; resize: vertical; border: 1px solid #dedfd5; border-radius: .75rem; background: #fffefa; color: #344238; font: inherit; line-height: 1.55; }
+.post-detail-page textarea::placeholder { color: #969b90; }
+.post-detail-page .post-detail-form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; }
+.post-detail-page .post-detail-primary, .post-detail-page .post-detail-secondary { min-height: 2.5rem; padding: .55rem 1rem; border: 1px solid #405c47; border-radius: .7rem; background: #405c47; color: #fff; font-size: .82rem; font-weight: 700; }
+.post-detail-page .post-detail-primary:hover { background: #324a38; }
+.post-detail-page .post-detail-secondary { background: #fffefa; color: #405c47; }
+.post-detail-page .post-detail-empty { margin: 1.5rem 0 0; padding: 1.4rem; border: 1px dashed #e2ded1; border-radius: .8rem; color: #8a8174; text-align: center; font-size: .85rem; }
+.post-detail-page .post-detail-comment-list { display: grid; gap: 1rem; margin: 1.5rem 0 0; padding: 0; list-style: none; }
+.post-detail-page .post-detail-comment { min-width: 0; padding: 1rem; border: 1px solid #ede8dc; border-radius: .9rem; background: #fffdf8; }
+.post-detail-page .post-detail-comment-text { margin: .75rem 0; font-size: .9rem; }
+.post-detail-page .post-detail-comment-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem; }
+.post-detail-page .post-detail-comment .post-detail-composer { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #ede8dc; }
+
+@media (max-width: 480px) {
+  .post-detail-page { padding-inline: .8rem; }
+  .post-detail-page .post-detail-account-email { max-width: 8rem; }
+  .post-detail-page .post-detail-brand img { max-width: 8rem; }
+  .post-detail-page .post-detail-content { padding-top: 1.25rem; }
+  .post-detail-page .post-detail-comment { padding: .8rem; }
+}
